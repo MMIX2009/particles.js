@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File to Markdown Converter</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --accent: #6c63ff;
+      --accent2: #4ecdc4;
+      --text: #e8eaf6;
+      --text-muted: #8b92b8;
+      --success: #43d98e;
+      --error: #ff6b6b;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .supported-types {
+      margin-left: auto;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .type-badge {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 2rem;
+      gap: 1.5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, 0.05);
+    }
+
+    .upload-zone.dragover { transform: scale(1.01); }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      font-size: 3rem;
+      margin-bottom: 0.75rem;
+      opacity: 0.6;
+    }
+
+    .upload-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .upload-sub {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    /* File info bar */
+    .file-bar {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .file-bar.visible { display: flex; }
+
+    .file-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .file-info { flex: 1; min-width: 0; }
+    .file-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+
+    .convert-btn {
+      background: linear-gradient(135deg, var(--accent), #9c5fff);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .convert-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(108,99,255,0.4);
+    }
+
+    .convert-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Progress */
+    .progress-bar {
+      display: none;
+      height: 3px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar.visible { display: block; }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      animation: progress-indeterminate 1.4s ease-in-out infinite;
+    }
+
+    @keyframes progress-indeterminate {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+
+    /* Output pane */
+    .output-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      min-height: 500px;
+    }
+
+    .output-pane.visible { display: flex; }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .tab-group { display: flex; gap: 4px; }
+
+    .tab {
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab.active {
+      background: var(--surface2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .output-actions { margin-left: auto; display: flex; gap: 8px; }
+
+    .icon-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover { color: var(--text); border-color: var(--accent); }
+    .icon-btn.success { color: var(--success); border-color: var(--success); }
+
+    .output-body { flex: 1; overflow: hidden; position: relative; }
+
+    .panel {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      display: none;
+    }
+
+    .panel.active { display: block; }
+
+    #raw-panel {
+      padding: 1.25rem;
+    }
+
+    #raw-panel pre {
+      background: none;
+      color: #c9d1d9;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.85rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Markdown preview styles */
+    #preview-panel {
+      padding: 1.5rem 2rem;
+      line-height: 1.7;
+    }
+
+    #preview-panel h1, #preview-panel h2, #preview-panel h3,
+    #preview-panel h4, #preview-panel h5, #preview-panel h6 {
+      color: var(--text);
+      margin-top: 1.5em;
+      margin-bottom: 0.5em;
+      line-height: 1.3;
+    }
+
+    #preview-panel h1 { font-size: 1.8rem; border-bottom: 2px solid var(--border); padding-bottom: 0.4em; }
+    #preview-panel h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
+    #preview-panel h3 { font-size: 1.1rem; }
+
+    #preview-panel p { margin-bottom: 1em; color: var(--text); }
+
+    #preview-panel a { color: var(--accent2); text-decoration: none; }
+    #preview-panel a:hover { text-decoration: underline; }
+
+    #preview-panel ul, #preview-panel ol {
+      margin: 0.5em 0 1em 1.5em;
+    }
+
+    #preview-panel li { margin-bottom: 0.25em; }
+
+    #preview-panel blockquote {
+      border-left: 4px solid var(--accent);
+      margin: 1em 0;
+      padding: 0.5em 1em;
+      background: var(--surface2);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-muted);
+    }
+
+    #preview-panel code {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.85em;
+    }
+
+    #preview-panel pre {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1em;
+      overflow-x: auto;
+      margin: 1em 0;
+    }
+
+    #preview-panel pre code {
+      background: none;
+      border: none;
+      padding: 0;
+    }
+
+    #preview-panel table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+      font-size: 0.9em;
+    }
+
+    #preview-panel th {
+      background: var(--surface2);
+      color: var(--accent2);
+      font-weight: 600;
+      text-align: left;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+    }
+
+    #preview-panel td {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    #preview-panel tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+    #preview-panel img { max-width: 100%; border-radius: 8px; margin: 0.5em 0; }
+
+    #preview-panel hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.5em 0;
+    }
+
+    /* Error toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #2d1f1f;
+      border: 1px solid var(--error);
+      color: var(--error);
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      transition: transform 0.3s;
+      z-index: 999;
+      max-width: 500px;
+      text-align: center;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* File type colors */
+    .type-pdf { background: rgba(255, 107, 107, 0.15); color: #ff6b6b; }
+    .type-doc { background: rgba(68, 138, 255, 0.15); color: #448aff; }
+    .type-sheet { background: rgba(67, 217, 142, 0.15); color: #43d98e; }
+    .type-slide { background: rgba(255, 167, 38, 0.15); color: #ffa726; }
+    .type-image { background: rgba(78, 205, 196, 0.15); color: #4ecdc4; }
+    .type-audio { background: rgba(171, 71, 188, 0.15); color: #ab47bc; }
+    .type-video { background: rgba(239, 83, 80, 0.15); color: #ef5350; }
+    .type-text { background: rgba(130, 177, 255, 0.15); color: #82b1ff; }
+    .type-default { background: rgba(108, 99, 255, 0.15); color: var(--accent); }
+
+    @media (max-width: 640px) {
+      main { padding: 1rem; }
+      .supported-types { display: none; }
+      #preview-panel { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-icon">M↓</div>
+    <span class="logo">Markdownify</span>
+    <div class="supported-types">
+      <span class="type-badge">PDF</span>
+      <span class="type-badge">DOCX</span>
+      <span class="type-badge">XLSX</span>
+      <span class="type-badge">PPTX</span>
+      <span class="type-badge">HTML</span>
+      <span class="type-badge">CSV</span>
+      <span class="type-badge">Images</span>
+      <span class="type-badge">Audio</span>
+      <span class="type-badge">Video</span>
+      <span class="type-badge">TXT</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Upload zone -->
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept="*/*" />
+      <div class="upload-icon">📄</div>
+      <div class="upload-title">Drop your file here, or click to browse</div>
+      <div class="upload-sub">
+        Supports PDF, Word, Excel, PowerPoint, HTML, CSV, JSON,<br>
+        Images (OCR), Audio & Video (transcription), and more
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress-bar" id="progress-bar">
+      <div class="progress-fill"></div>
+    </div>
+
+    <!-- File info bar -->
+    <div class="file-bar" id="file-bar">
+      <div class="file-icon" id="file-icon">📄</div>
+      <div class="file-info">
+        <div class="file-name" id="file-name">filename.pdf</div>
+        <div class="file-meta" id="file-meta">0 KB</div>
+      </div>
+      <button class="convert-btn" id="convert-btn" onclick="convertFile()">
+        Convert to Markdown
+      </button>
+    </div>
+
+    <!-- Output pane -->
+    <div class="output-pane" id="output-pane">
+      <div class="output-header">
+        <div class="tab-group">
+          <button class="tab active" id="tab-raw" onclick="switchTab('raw')">Raw Markdown</button>
+          <button class="tab" id="tab-preview" onclick="switchTab('preview')">Preview</button>
+        </div>
+        <div class="output-actions">
+          <button class="icon-btn" id="copy-btn" onclick="copyMarkdown()">
+            <span>&#x2398;</span> Copy
+          </button>
+          <button class="icon-btn" id="download-btn" onclick="downloadMarkdown()">
+            <span>&#x2913;</span> Download .md
+          </button>
+          <button class="icon-btn" onclick="resetAll()">
+            <span>&#x21BA;</span> New File
+          </button>
+        </div>
+      </div>
+      <div class="output-body">
+        <div class="panel active" id="raw-panel">
+          <pre id="raw-content"></pre>
+        </div>
+        <div class="panel" id="preview-panel" id="preview-content"></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let currentFile = null;
+    let currentMarkdown = "";
+
+    const FILE_TYPES = {
+      pdf: { icon: "📕", cls: "type-pdf", label: "PDF Document" },
+      docx: { icon: "📘", cls: "type-doc", label: "Word Document" },
+      doc: { icon: "📘", cls: "type-doc", label: "Word Document" },
+      xlsx: { icon: "📗", cls: "type-sheet", label: "Excel Spreadsheet" },
+      xls: { icon: "📗", cls: "type-sheet", label: "Excel Spreadsheet" },
+      csv: { icon: "📊", cls: "type-sheet", label: "CSV Spreadsheet" },
+      pptx: { icon: "📙", cls: "type-slide", label: "PowerPoint" },
+      ppt: { icon: "📙", cls: "type-slide", label: "PowerPoint" },
+      html: { icon: "🌐", cls: "type-text", label: "HTML File" },
+      htm: { icon: "🌐", cls: "type-text", label: "HTML File" },
+      txt: { icon: "📝", cls: "type-text", label: "Text File" },
+      md: { icon: "📝", cls: "type-text", label: "Markdown File" },
+      json: { icon: "🔧", cls: "type-default", label: "JSON File" },
+      xml: { icon: "🔧", cls: "type-default", label: "XML File" },
+      png: { icon: "🖼️", cls: "type-image", label: "PNG Image" },
+      jpg: { icon: "🖼️", cls: "type-image", label: "JPEG Image" },
+      jpeg: { icon: "🖼️", cls: "type-image", label: "JPEG Image" },
+      gif: { icon: "🖼️", cls: "type-image", label: "GIF Image" },
+      bmp: { icon: "🖼️", cls: "type-image", label: "BMP Image" },
+      tiff: { icon: "🖼️", cls: "type-image", label: "TIFF Image" },
+      tif: { icon: "🖼️", cls: "type-image", label: "TIFF Image" },
+      webp: { icon: "🖼️", cls: "type-image", label: "WebP Image" },
+      mp3: { icon: "🎵", cls: "type-audio", label: "MP3 Audio" },
+      wav: { icon: "🎵", cls: "type-audio", label: "WAV Audio" },
+      ogg: { icon: "🎵", cls: "type-audio", label: "OGG Audio" },
+      flac: { icon: "🎵", cls: "type-audio", label: "FLAC Audio" },
+      m4a: { icon: "🎵", cls: "type-audio", label: "M4A Audio" },
+      aac: { icon: "🎵", cls: "type-audio", label: "AAC Audio" },
+      mp4: { icon: "🎬", cls: "type-video", label: "MP4 Video" },
+      avi: { icon: "🎬", cls: "type-video", label: "AVI Video" },
+      mov: { icon: "🎬", cls: "type-video", label: "MOV Video" },
+      mkv: { icon: "🎬", cls: "type-video", label: "MKV Video" },
+      webm: { icon: "🎬", cls: "type-video", label: "WebM Video" },
+    };
+
+    function getFileType(filename) {
+      const ext = filename.split(".").pop().toLowerCase();
+      return FILE_TYPES[ext] || { icon: "📄", cls: "type-default", label: "File" };
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    // Drag and drop
+    const uploadZone = document.getElementById("upload-zone");
+    uploadZone.addEventListener("dragover", e => { e.preventDefault(); uploadZone.classList.add("dragover"); });
+    uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("dragover"));
+    uploadZone.addEventListener("drop", e => {
+      e.preventDefault();
+      uploadZone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    document.getElementById("file-input").addEventListener("change", e => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      currentFile = file;
+      const ft = getFileType(file.name);
+      const icon = document.getElementById("file-icon");
+      icon.textContent = ft.icon;
+      icon.className = "file-icon " + ft.cls;
+      document.getElementById("file-name").textContent = file.name;
+      document.getElementById("file-meta").textContent = `${ft.label} · ${formatSize(file.size)}`;
+      document.getElementById("file-bar").classList.add("visible");
+      document.getElementById("output-pane").classList.remove("visible");
+      document.getElementById("convert-btn").disabled = false;
+    }
+
+    async function convertFile() {
+      if (!currentFile) return;
+      const btn = document.getElementById("convert-btn");
+      btn.disabled = true;
+      btn.textContent = "Converting…";
+      document.getElementById("progress-bar").classList.add("visible");
+
+      try {
+        const formData = new FormData();
+        formData.append("file", currentFile);
+
+        const res = await fetch("/convert", { method: "POST", body: formData });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Conversion failed");
+        }
+        const data = await res.json();
+        currentMarkdown = data.markdown;
+        showOutput(currentMarkdown);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Convert to Markdown";
+        document.getElementById("progress-bar").classList.remove("visible");
+      }
+    }
+
+    function showOutput(markdown) {
+      document.getElementById("raw-content").textContent = markdown;
+      const preview = document.getElementById("preview-panel");
+      preview.innerHTML = marked.parse(markdown);
+      preview.querySelectorAll("pre code").forEach(el => hljs.highlightElement(el));
+      document.getElementById("output-pane").classList.add("visible");
+      switchTab("raw");
+    }
+
+    function switchTab(tab) {
+      document.getElementById("raw-panel").classList.toggle("active", tab === "raw");
+      document.getElementById("preview-panel").classList.toggle("active", tab === "preview");
+      document.getElementById("tab-raw").classList.toggle("active", tab === "raw");
+      document.getElementById("tab-preview").classList.toggle("active", tab === "preview");
+    }
+
+    async function copyMarkdown() {
+      try {
+        await navigator.clipboard.writeText(currentMarkdown);
+        const btn = document.getElementById("copy-btn");
+        btn.classList.add("success");
+        btn.innerHTML = "<span>&#x2714;</span> Copied!";
+        setTimeout(() => {
+          btn.classList.remove("success");
+          btn.innerHTML = "<span>&#x2398;</span> Copy";
+        }, 2000);
+      } catch {
+        showToast("Clipboard access denied");
+      }
+    }
+
+    function downloadMarkdown() {
+      if (!currentMarkdown) return;
+      const base = currentFile ? currentFile.name.replace(/\.[^.]+$/, "") : "converted";
+      const blob = new Blob([currentMarkdown], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = base + ".md";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function resetAll() {
+      currentFile = null;
+      currentMarkdown = "";
+      document.getElementById("file-bar").classList.remove("visible");
+      document.getElementById("output-pane").classList.remove("visible");
+      document.getElementById("progress-bar").classList.remove("visible");
+      const input = document.getElementById("file-input");
+      input.value = "";
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 4000);
+    }
+
+    // Configure marked
+    marked.setOptions({ breaks: true, gfm: true });
+  </script>
+</body>
+</html>
