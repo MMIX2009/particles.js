@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GLB 3D Model Viewer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d12;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #canvas-container {
+      position: relative;
+      flex: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Drop overlay */
+    #drop-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: rgba(13, 13, 18, 0.88);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.3s;
+      z-index: 10;
+    }
+
+    #drop-overlay.hidden { opacity: 0; pointer-events: none; }
+
+    #drop-overlay.drag-over { background: rgba(80, 120, 255, 0.18); }
+
+    .drop-icon {
+      font-size: 64px;
+      line-height: 1;
+      filter: drop-shadow(0 0 24px #5078ff88);
+    }
+
+    #drop-overlay h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    #drop-overlay p { color: #888; font-size: 0.9rem; }
+
+    .btn {
+      margin-top: 8px;
+      padding: 10px 28px;
+      background: #5078ff;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:hover { background: #6a8fff; }
+    .btn:active { transform: scale(0.97); }
+
+    .demo-btn {
+      background: transparent;
+      border: 1px solid #444;
+      color: #aaa;
+      padding: 8px 20px;
+      font-size: 0.85rem;
+    }
+    .demo-btn:hover { border-color: #888; color: #ccc; background: rgba(255,255,255,0.05); }
+
+    #file-input { display: none; }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.78rem;
+      color: #aaa;
+      pointer-events: auto;
+      cursor: default;
+    }
+    .hud-pill span { color: #fff; font-weight: 600; }
+
+    /* Controls panel */
+    #controls-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .ctrl-btn {
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #ccc;
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .ctrl-btn:hover { background: rgba(80,120,255,0.3); color: #fff; border-color: #5078ff88; }
+    .ctrl-btn.active { background: rgba(80,120,255,0.5); color: #fff; border-color: #5078ff; }
+
+    /* Loading bar */
+    #loading-bar-wrap {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 3px;
+      background: rgba(255,255,255,0.05);
+      z-index: 30;
+      transition: opacity 0.4s;
+    }
+    #loading-bar-wrap.hidden { opacity: 0; pointer-events: none; }
+    #loading-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #5078ff, #a0c0ff);
+      transition: width 0.15s;
+    }
+
+    /* Animation select */
+    #anim-select {
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #ccc;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: none;
+    }
+    #anim-select:focus { outline: none; border-color: #5078ff88; }
+
+    /* Upload again */
+    #upload-again {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+    }
+    #upload-again .ctrl-btn { font-size: 0.75rem; padding: 6px 12px; }
+
+    /* Help text */
+    #help-text {
+      position: absolute;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72rem;
+      color: #444;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="canvas-container">
+  <canvas id="three-canvas"></canvas>
+
+  <!-- Drop overlay -->
+  <div id="drop-overlay">
+    <div class="drop-icon">📦</div>
+    <h2>GLB 3D Model Viewer</h2>
+    <p>Drag &amp; drop a <strong>.glb</strong> or <strong>.gltf</strong> file here</p>
+    <button class="btn" id="browse-btn">Browse File</button>
+    <button class="btn demo-btn" id="demo-btn">Load Demo Model</button>
+    <input type="file" id="file-input" accept=".glb,.gltf" />
+  </div>
+
+  <!-- Upload again button -->
+  <div id="upload-again" style="display:none">
+    <button class="ctrl-btn" id="upload-again-btn">⬆ Load New Model</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" style="display:none">
+    <div class="hud-pill" id="hud-name">Model: <span>—</span></div>
+    <div class="hud-pill" id="hud-polys">Polygons: <span>—</span></div>
+    <div class="hud-pill" id="hud-anims">Animations: <span>—</span></div>
+  </div>
+
+  <!-- Controls panel -->
+  <div id="controls-panel" style="display:none">
+    <select id="anim-select"></select>
+    <button class="ctrl-btn active" id="btn-auto-rotate">⟳ Auto-rotate</button>
+    <button class="ctrl-btn" id="btn-wireframe">⬡ Wireframe</button>
+    <button class="ctrl-btn" id="btn-reset-cam">⌖ Reset View</button>
+  </div>
+
+  <p id="help-text">Scroll to zoom · Drag to orbit · Right-drag to pan</p>
+
+  <!-- Loading bar -->
+  <div id="loading-bar-wrap">
+    <div id="loading-bar"></div>
+  </div>
+</div>
+
+<!-- Three.js r158 via CDN -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+// ─── Scene setup ────────────────────────────────────────────────────────────
+const canvas     = document.getElementById('three-canvas');
+const container  = document.getElementById('canvas-container');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene  = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0d12);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.001, 1000);
+camera.position.set(0, 1, 4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+
+// ─── Lighting ───────────────────────────────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(3, 6, 4);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.near = 0.1;
+dirLight.shadow.camera.far = 50;
+scene.add(dirLight);
+
+const fillLight = new THREE.DirectionalLight(0x8090ff, 0.8);
+fillLight.position.set(-4, 2, -3);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffa060, 0.6);
+rimLight.position.set(0, -3, -5);
+scene.add(rimLight);
+
+// Grid helper (subtle)
+const grid = new THREE.GridHelper(20, 40, 0x222233, 0x111122);
+grid.position.y = -0.001;
+scene.add(grid);
+
+// ─── Loaders ────────────────────────────────────────────────────────────────
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+// ─── State ───────────────────────────────────────────────────────────────────
+let currentModel   = null;
+let mixer          = null;
+let currentAction  = null;
+let clock          = new THREE.Clock();
+let wireframeMode  = false;
+let originalMaterials = new Map();
+
+// ─── UI refs ─────────────────────────────────────────────────────────────────
+const dropOverlay    = document.getElementById('drop-overlay');
+const hud            = document.getElementById('hud');
+const controlsPanel  = document.getElementById('controls-panel');
+const uploadAgain    = document.getElementById('upload-again');
+const helpText       = document.getElementById('help-text');
+const animSelect     = document.getElementById('anim-select');
+const loadingBarWrap = document.getElementById('loading-bar-wrap');
+const loadingBar     = document.getElementById('loading-bar');
+const fileInput      = document.getElementById('file-input');
+
+function setLoadingProgress(pct) {
+  loadingBarWrap.classList.remove('hidden');
+  loadingBar.style.width = pct + '%';
+  if (pct >= 100) {
+    setTimeout(() => loadingBarWrap.classList.add('hidden'), 600);
+  }
+}
+
+// ─── Load model ──────────────────────────────────────────────────────────────
+function loadModel(url, name) {
+  setLoadingProgress(10);
+
+  if (currentModel) {
+    scene.remove(currentModel);
+    currentModel.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => m.dispose());
+      }
+    });
+    currentModel = null;
+    mixer = null;
+    currentAction = null;
+    originalMaterials.clear();
+    wireframeMode = false;
+    document.getElementById('btn-wireframe').classList.remove('active');
+  }
+
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      setLoadingProgress(90);
+      const model = gltf.scene;
+      currentModel = model;
+
+      // Center and scale to fit
+      const box    = new THREE.Box3().setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3());
+      const size   = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const scale  = 2.5 / maxDim;
+      model.scale.setScalar(scale);
+      model.position.sub(center.multiplyScalar(scale));
+
+      // Place on grid
+      const box2 = new THREE.Box3().setFromObject(model);
+      model.position.y -= box2.min.y;
+
+      // Shadows
+      model.traverse(obj => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(m => {
+            originalMaterials.set(m.uuid, m.clone());
+          });
+        }
+      });
+
+      scene.add(model);
+
+      // Animations
+      animSelect.innerHTML = '';
+      animSelect.style.display = 'none';
+      if (gltf.animations?.length > 0) {
+        mixer = new THREE.AnimationMixer(model);
+        animSelect.style.display = '';
+        gltf.animations.forEach((clip, i) => {
+          const opt = document.createElement('option');
+          opt.value = i;
+          opt.textContent = clip.name || `Clip ${i + 1}`;
+          animSelect.appendChild(opt);
+        });
+        playAnimation(gltf.animations, 0);
+
+        animSelect.onchange = () => {
+          playAnimation(gltf.animations, parseInt(animSelect.value));
+        };
+      }
+
+      // Reset camera
+      resetCamera(box2);
+
+      // Update HUD
+      let polyCount = 0;
+      model.traverse(o => { if (o.isMesh) polyCount += o.geometry.index
+        ? o.geometry.index.count / 3
+        : o.geometry.attributes.position.count / 3; });
+      document.querySelector('#hud-name span').textContent = name;
+      document.querySelector('#hud-polys span').textContent = Math.round(polyCount).toLocaleString();
+      document.querySelector('#hud-anims span').textContent = gltf.animations?.length ?? 0;
+
+      // Show UI
+      dropOverlay.classList.add('hidden');
+      hud.style.display = '';
+      controlsPanel.style.display = '';
+      uploadAgain.style.display = '';
+      helpText.style.display = '';
+
+      setLoadingProgress(100);
+    },
+    (xhr) => {
+      if (xhr.total) setLoadingProgress(10 + 80 * xhr.loaded / xhr.total);
+    },
+    (err) => {
+      console.error('Load error:', err);
+      alert('Failed to load model. Make sure it is a valid .glb / .gltf file.');
+      setLoadingProgress(0);
+      loadingBarWrap.classList.add('hidden');
+    }
+  );
+}
+
+function playAnimation(clips, index) {
+  if (!mixer) return;
+  if (currentAction) currentAction.fadeOut(0.3);
+  currentAction = mixer.clipAction(clips[index]);
+  currentAction.reset().fadeIn(0.3).play();
+}
+
+function resetCamera(box) {
+  const size   = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const dist   = Math.max(size.x, size.y, size.z) * 2.2;
+  camera.position.set(center.x + dist * 0.6, center.y + dist * 0.4, center.z + dist);
+  controls.target.copy(center);
+  controls.update();
+}
+
+// ─── Demo model: glTF sample (Duck) ─────────────────────────────────────────
+document.getElementById('demo-btn').addEventListener('click', () => {
+  loadModel(
+    'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/DamagedHelmet/glTF-Binary/DamagedHelmet.glb',
+    'DamagedHelmet'
+  );
+});
+
+// ─── File input ──────────────────────────────────────────────────────────────
+document.getElementById('browse-btn').addEventListener('click', () => fileInput.click());
+document.getElementById('upload-again-btn').addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  loadModel(url, file.name);
+  fileInput.value = '';
+});
+
+// ─── Drag & drop ────────────────────────────────────────────────────────────
+const dropTarget = document.getElementById('canvas-container');
+
+dropTarget.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropOverlay.classList.add('drag-over');
+});
+
+dropTarget.addEventListener('dragleave', e => {
+  if (!dropTarget.contains(e.relatedTarget)) {
+    dropOverlay.classList.remove('drag-over');
+  }
+});
+
+dropTarget.addEventListener('drop', e => {
+  e.preventDefault();
+  dropOverlay.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  loadModel(url, file.name);
+});
+
+// ─── Control buttons ─────────────────────────────────────────────────────────
+const btnAutoRotate = document.getElementById('btn-auto-rotate');
+btnAutoRotate.addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate;
+  btnAutoRotate.classList.toggle('active', controls.autoRotate);
+});
+
+document.getElementById('btn-wireframe').addEventListener('click', function() {
+  if (!currentModel) return;
+  wireframeMode = !wireframeMode;
+  this.classList.toggle('active', wireframeMode);
+  currentModel.traverse(obj => {
+    if (!obj.isMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach(m => { m.wireframe = wireframeMode; });
+  });
+});
+
+document.getElementById('btn-reset-cam').addEventListener('click', () => {
+  if (!currentModel) return;
+  const box = new THREE.Box3().setFromObject(currentModel);
+  resetCamera(box);
+});
+
+// ─── Resize ──────────────────────────────────────────────────────────────────
+function onResize() {
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ─── Render loop ─────────────────────────────────────────────────────────────
+renderer.setAnimationLoop(() => {
+  const delta = clock.getDelta();
+  if (mixer) mixer.update(delta);
+  controls.update();
+
+  // Subtle idle bob when no interaction
+  if (currentModel && controls.autoRotate) {
+    currentModel.position.y += Math.sin(clock.elapsedTime * 0.8) * 0.0004;
+  }
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
