@@ -10,7 +10,21 @@ node server.js          # or: npm start
 # -> http://127.0.0.1:4173
 ```
 
-No dependencies, no build step. Node 20+.
+No dependencies, no build step, nothing to install beyond Node 20+.
+
+## Install on your PC
+
+1. Install [Node.js](https://nodejs.org) 20 or newer (the LTS download is fine).
+2. Unzip this folder anywhere — Desktop, Documents, wherever.
+3. Start it:
+   - **Windows** — double-click `start.bat`
+   - **macOS / Linux** — run `./start.sh` in Terminal
+   - or from any shell: `node server.js`
+4. Your browser opens at <http://127.0.0.1:4173>. Paste your fal.ai or Replicate
+   key in the header and you're ready.
+
+To stop it, close the terminal window or press `Ctrl+C`. The server listens on
+localhost only, so nothing is exposed to your network.
 
 ## How it works
 
