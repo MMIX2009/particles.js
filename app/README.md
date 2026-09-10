@@ -26,6 +26,20 @@ No dependencies, no build step, nothing to install beyond Node 20+.
 To stop it, close the terminal window or press `Ctrl+C`. The server listens on
 localhost only, so nothing is exposed to your network.
 
+### If Windows blocks `start.bat`
+
+Smart App Control blocks scripts that came from the internet ("Smart App Control
+blocked a file that may be unsafe"). Either skip the script — open the folder,
+type `powershell` in the address bar, and run `node server.js` — or clear the
+download mark first, from that same PowerShell window:
+
+```powershell
+Get-ChildItem -Recurse | Unblock-File
+```
+
+Then `start.bat` runs normally. Unticking **Unblock** on the `.zip`'s Properties
+before extracting has the same effect.
+
 ## How it works
 
 1. **Add your video** — the plate whose camera move, subject and timing must survive.
