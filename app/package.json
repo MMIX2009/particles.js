@@ -1,0 +1,16 @@
+{
+  "name": "seedance-vfx-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn a normal video into an AI VFX video with Seedance 2.5, via fal.ai or Replicate",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

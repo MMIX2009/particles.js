@@ -1,3 +1,7 @@
+> **This fork also contains [`app/`](app) — Seedance VFX Studio**, a small local web app that
+> turns a normal video plus reference images into an AI VFX video with Seedance 2.5,
+> via fal.ai or Replicate. See [app/README.md](app/README.md).
+
 ## particles.js
 
 ### A lightweight JavaScript library for creating particles.

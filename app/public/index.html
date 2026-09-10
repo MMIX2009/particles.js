@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seedance VFX Studio</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">◆</span>
+    <div>
+      <h1>Seedance VFX Studio</h1>
+      <p>Your video plus reference images, transformed by Seedance 2.5.</p>
+    </div>
+  </div>
+
+  <div class="provider-box">
+    <div class="segmented" role="radiogroup" aria-label="Provider">
+      <button type="button" class="segment is-active" data-provider="fal" role="radio" aria-checked="true">fal.ai</button>
+      <button type="button" class="segment" data-provider="replicate" role="radio" aria-checked="false">Replicate</button>
+    </div>
+    <label class="key-field">
+      <span id="key-label">FAL_KEY</span>
+      <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+      <button type="button" id="key-reveal" class="ghost-btn" title="Show or hide the key">show</button>
+    </label>
+    <p class="key-hint" id="key-hint"></p>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel">
+    <div class="block">
+      <div class="block-head">
+        <h2><span class="step">1</span> Your video</h2>
+        <span class="muted" id="video-count"></span>
+      </div>
+      <div class="dropzone" id="video-drop" tabindex="0" role="button" aria-label="Add video">
+        <strong>Drop a video</strong>
+        <span>or click to choose — mp4 or mov, 2–30s</span>
+        <input type="file" id="video-input" accept="video/mp4,video/quicktime,video/*" multiple hidden>
+      </div>
+      <ul class="filelist" id="video-list"></ul>
+    </div>
+
+    <div class="block">
+      <div class="block-head">
+        <h2><span class="step">2</span> Image references</h2>
+        <span class="muted" id="image-count"></span>
+      </div>
+      <div class="dropzone" id="image-drop" tabindex="0" role="button" aria-label="Add images">
+        <strong>Drop reference images</strong>
+        <span>face, prop, location — order sets [Image1], [Image2] …</span>
+        <input type="file" id="image-input" accept="image/*" multiple hidden>
+      </div>
+      <ul class="filelist grid" id="image-list"></ul>
+    </div>
+
+    <details class="block collapsible">
+      <summary><h2><span class="step">+</span> Audio references <span class="muted">optional</span></h2></summary>
+      <div class="dropzone slim" id="audio-drop" tabindex="0" role="button" aria-label="Add audio">
+        <strong>Drop audio</strong>
+        <span>mp3 or wav — drives rhythm, timing, voice</span>
+        <input type="file" id="audio-input" accept="audio/*" multiple hidden>
+      </div>
+      <ul class="filelist" id="audio-list"></ul>
+    </details>
+
+    <div class="block">
+      <div class="block-head">
+        <h2><span class="step">3</span> Prompt</h2>
+        <div class="head-actions">
+          <button type="button" class="ghost-btn" id="template-btn">VFX template</button>
+          <button type="button" class="ghost-btn" id="clear-prompt-btn">clear</button>
+        </div>
+      </div>
+      <textarea id="prompt" rows="12" spellcheck="false"
+        placeholder="Describe the transformation. Cite your references by their tokens — e.g. &quot;Keep every frame of camera movement and the subject of [Video1] unchanged. The person's face matches [Image1] exactly. Replace the car with a horse-drawn carriage.&quot;"></textarea>
+      <div class="token-row" id="token-row"></div>
+      <p class="muted small">Click a token to drop it into the prompt at your cursor.</p>
+    </div>
+
+    <div class="block">
+      <div class="block-head"><h2><span class="step">4</span> Output settings</h2></div>
+      <div class="settings">
+        <label>Duration
+          <select id="duration"></select>
+        </label>
+        <label>Resolution
+          <select id="resolution"></select>
+        </label>
+        <label>Aspect ratio
+          <select id="aspect"></select>
+        </label>
+        <label>Seed
+          <input id="seed" type="number" inputmode="numeric" placeholder="random">
+        </label>
+        <label class="checkbox">
+          <input id="generate-audio" type="checkbox" checked>
+          <span>Generate synchronized audio</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="generate-btn" class="primary-btn">Generate video</button>
+      <button type="button" id="cancel-btn" class="ghost-btn" hidden>Cancel</button>
+      <p class="muted small" id="action-note"></p>
+    </div>
+  </section>
+
+  <aside class="panel output" id="output-panel">
+    <div class="block">
+      <div class="block-head">
+        <h2>Output</h2>
+        <span class="pill" id="status-pill" data-state="idle">idle</span>
+      </div>
+
+      <div class="result" id="result">
+        <div class="placeholder" id="placeholder">
+          <p>Nothing rendered yet.</p>
+          <p class="muted small">Seedance 2.5 takes a few minutes — longer for 30-second or high-resolution output. Keep this tab open.</p>
+        </div>
+        <video id="result-video" controls playsinline hidden></video>
+      </div>
+
+      <div class="result-meta" id="result-meta" hidden>
+        <span id="meta-provider"></span>
+        <span id="meta-elapsed"></span>
+        <span id="meta-seed"></span>
+      </div>
+
+      <div class="result-actions" id="result-actions" hidden>
+        <a class="primary-btn" id="download-btn" download>Download MP4</a>
+        <a class="ghost-btn" id="open-btn" target="_blank" rel="noopener">Open original</a>
+      </div>
+
+      <div class="error" id="error" hidden></div>
+
+      <details class="logs" id="logs-box" hidden>
+        <summary>Provider log</summary>
+        <pre id="logs"></pre>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<script src="/template.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
