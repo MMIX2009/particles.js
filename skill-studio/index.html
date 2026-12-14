@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Studio — prompt-to-animation</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">▶</span> Skill Studio</div>
+  <div class="engine" id="engineBadge" title="How scene specs are generated">Offline</div>
+  <button class="ghost" id="settingsBtn">Settings</button>
+</header>
+
+<main class="layout">
+  <aside class="skills">
+    <h2>Skills</h2>
+    <ol id="skillList"></ol>
+  </aside>
+
+  <section class="compose">
+    <div class="field">
+      <label for="prompt">Prompt <span class="hint">— or type <code>/graph …</code> to pick a skill</span></label>
+      <textarea id="prompt" rows="3"></textarea>
+      <div class="examples" id="examples"></div>
+    </div>
+    <div class="field">
+      <label for="context">Context <span class="hint" id="contextHint"></span></label>
+      <textarea id="context" rows="7" placeholder="Facts, script, data, stops, part list…"></textarea>
+      <div class="row">
+        <label class="file">Attach file<input type="file" id="file" accept=".txt,.md,.csv,.tsv,.json"></label>
+        <span class="muted" id="fileName"></span>
+      </div>
+    </div>
+    <div class="row">
+      <label>Format
+        <select id="aspect">
+          <option value="1280x720">16:9 landscape</option>
+          <option value="720x1280">9:16 Shorts / Reels</option>
+          <option value="1080x1080">1:1 square</option>
+        </select>
+      </label>
+      <button class="primary" id="runBtn">Run skill</button>
+    </div>
+    <div class="status" id="status"></div>
+
+    <details class="spec">
+      <summary>Scene spec (JSON) — edit and apply</summary>
+      <textarea id="specEditor" rows="16" spellcheck="false"></textarea>
+      <div class="row"><button id="applySpec">Apply</button><button class="ghost" id="copySpec">Copy</button></div>
+    </details>
+  </section>
+
+  <section class="stage">
+    <div class="canvasWrap"><canvas id="canvas" width="1280" height="720"></canvas></div>
+    <div class="controls">
+      <button id="playBtn" class="icon" title="Play / pause (space)">⏵</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <span id="time" class="mono">0.0 / 0.0s</span>
+    </div>
+    <div class="row">
+      <button id="exportBtn">Export video (WebM)</button>
+      <button class="ghost" id="pngBtn">Save frame (PNG)</button>
+      <label class="check"><input type="checkbox" id="loop" checked> Loop</label>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <p class="muted">With an Anthropic API key, Claude writes each scene spec from your prompt and context. Without one, a built-in offline parser does its best. The key stays in this browser's local storage and is sent only to api.anthropic.com.</p>
+    <label>Anthropic API key <input type="password" id="apiKey" placeholder="sk-ant-…" autocomplete="off"></label>
+    <label>Model
+      <select id="model">
+        <option value="claude-opus-5-5">Claude Opus 5.5 (default)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest)</option>
+        <option value="claude-fable-5-2">Claude Fable 5.2 (most capable)</option>
+      </select>
+    </label>
+    <label>Effort
+      <select id="effort">
+        <option value="low">low — quickest</option>
+        <option value="medium" selected>medium</option>
+        <option value="high">high — best layouts</option>
+      </select>
+    </label>
+    <div class="row"><button value="clear" class="ghost" id="clearKey">Forget key</button><button value="save" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<script src="vendor/anthropic-sdk.js"></script>
+<script src="js/core.js"></script>
+<script src="js/data/world.js"></script>
+<script src="js/data/gazetteer.js"></script>
+<script src="js/skills/whatif.js"></script>
+<script src="js/skills/minimal.js"></script>
+<script src="js/skills/stick.js"></script>
+<script src="js/skills/breakdown.js"></script>
+<script src="js/skills/maproute.js"></script>
+<script src="js/skills/graph.js"></script>
+<script src="js/llm.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
